@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moodify - Yüz İfadesi Tabanlı Müzik Öneri Sistemi</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+    <style>
+        /* WCAG 2.2 Uyumlu Yüksek Kontrastlı Renk Paleti (Dark Mode) */
+        :root {
+            --bg-primary: #0F172A;
+            --bg-secondary: #1E293B;
+            --text-main: #F8FAFC;
+            --text-muted: #94A3B8;
+            --accent-blue: #38BDF8;
+            --accent-green: #4ADE80;
+            --accent-purple: #C084FC;
+            --accent-red: #F87171;
+            --accent-yellow: #FBBF24;
+            --focus-outline: #F59E0B;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            line-height: 1.6;
+        }
+
+        /* WCAG Erişilebilirlik Odak Çerçevesi */
+        *:focus-visible {
+            outline: 3px solid var(--focus-outline);
+            outline-offset: 2px;
+        }
+
+        header {
+            background-color: var(--bg-secondary);
+            padding: 24px;
+            border-bottom: 1px solid #334155;
+            text-align: center;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 26px;
+            color: var(--accent-blue);
+        }
+
+        main {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background-color: var(--bg-secondary);
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        .card h2 {
+            margin-top: 0;
+            font-size: 18px;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 10px;
+            color: var(--text-main);
+        }
+
+        /* Kamera ve Video Alanı */
+        .video-container {
+            position: relative;
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+            background-color: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            aspect-ratio: 4/3;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* WCAG Minimum Tıklama Alanı: 48x48px Butonlar */
+        .btn {
+            background-color: var(--accent-blue);
+            color: #000000;
+            border: none;
+            border-radius: 6px;
+            padding: 12px 24px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            min-height: 48px;
+            min-width: 160px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.2s;
+            margin: 10px auto;
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+        }
+
+        .btn:disabled {
+            background-color: #475569;
+            color: var(--text-muted);
+            cursor: not-allowed;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            margin-top: 10px;
+            background-color: rgba(56, 189, 248, 0.1);
+            color: var(--accent-blue);
+        }
+
+        /* Şarkı Listesi */
+        .song-list {
+            list-style: none;
+            padding: 0;
+            margin: 15px 0 0 0;
+        }
+
+        .song-item {
+            background-color: #1E293B;
+            border: 1px solid #475569;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .song-title {
+            font-weight: bold;
+            color: var(--text-main);
+        }
+
+        .song-genre {
+            font-size: 12px;
+            color: var(--text-muted);
+            background-color: #334155;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>☁️ Moodify: Bulut Tabanlı Yüz İfadesi ile Müzik Öneri Sistemi</h1>
+        <p style="color: var(--text-muted); margin: 5px 0 0 0;">Bulut Bilişime Giriş Dönem Sonu Projesi</p>
+    </header>
+
+    <main>
+        <div class="dashboard-grid">
+            <section class="card" aria-labelledby="camera-title">
+                <h2 id="camera-title">1. Canlı Duygu Analizi (Edge AI)</h2>
+                <div class="video-container">
+                    <video id="video" autoplay muted playsinline></video>
+                </div>
+                <div style="text-align: center; margin-top: 10px;">
+                    <button class="btn" id="start-btn" onclick="startAnalysis()">Analizi Başlat</button>
+                    <div id="status" class="status-badge">Model Yükleniyor, Lütfen Bekleyin...</div>
+                </div>
+            </section>
+
+            <section class="card" aria-labelledby="recommendation-title">
+                <h2 id="recommendation-title">2. Kişiselleştirilmiş Müzik Önerileri</h2>
+                <div style="margin-bottom: 15px;">
+                    <span style="color: var(--text-muted);">Tespit Edilen Ruh Hali:</span>
+                    <strong id="detected-mood" style="color: var(--accent-purple); font-size: 18px; margin-left: 5px;">Nötr 😐</strong>
+                </div>
+                <div style="color: var(--text-muted); font-size: 14px;">Mevcut Ruh Halinize Uygun Bulut Müzik Havuzu:</div>
+                
+                <ul class="song-list" id="song-box">
+                    <li class="song-item"><div class="song-title">Yükleniyor...</div><span class="song-genre">-</span></li>
+                </ul>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        // Müzik Veritabanı Havuzu
+        const musicDatabase = {
+            happy: [
+                { title: "Happy - Pharrell Williams", genre: "Pop / Dance" },
+                { title: "Blinding Lights - The Weeknd", genre: "Synth-Pop" },
+                { title: "Can't Stop the Feeling - Justin Timberlake", genre: "Pop" }
+            ],
+            sad: [
+                { title: "Someone Like You - Adele", genre: "Slow / Akustik" },
+                { title: "Fix You - Coldplay", genre: "Alternatif Rock" },
+                { title: "Lose You To Love Me - Selena Gomez", genre: "Slow Pop" }
+            ],
+            angry: [
+                { title: "In the End - Linkin Park", genre: "Rock / Nu-Metal" },
+                { title: "Enter Sandman - Metallica", genre: "Metal" },
+                { title: "Bulls on Parade - Rage Against the Machine", genre: "Rap Metal" }
+            ],
+            surprised: [
+                { title: "Bohemian Rhapsody - Queen", genre: "Progresif Rock" },
+                { title: "Starboy - The Weeknd", genre: "Alternatif" },
+                { title: "Starlight - Muse", genre: "Uzay Rock" }
+            ],
+            neutral: [
+                { title: "Weightless - Marconi Union", genre: "Ambiyans / Karma Liste" },
+                { title: "Sunrise - Norah Jones", genre: "Jazz / Sakin" },
+                { title: "Nightcall - Kavinsky", genre: "Chillwave" }
+            ]
+        };
+
+        const moodTrTranslation = {
+            happy: "Mutlu 😊",
+            sad: "Üzgün 😢",
+            angry: "Öfkeli 😡",
+            surprised: "Şaşkın 😲",
+            neutral: "Nötr 😐"
+        };
+
+        const video = document.getElementById('video');
+        const statusDiv = document.getElementById('status');
+        const startBtn = document.getElementById('start-btn');
+
+        // Buluttan Yapay Zeka Modellerini Çekme (Serverless Deployment Mantığı)
+        async function loadModels() {
+            const MODEL_URL = 'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights/';
+            try {
+                await faceapi.nets.tinyFaceRecognizer.loadFromUri(MODEL_URL);
+                await faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL);
+                statusDiv.innerText = "Yapay Zeka Modelleri Hazır! ☁️";
+                statusDiv.style.color = "var(--accent-green)";
+                startBtn.disabled = false;
+                updateMusicList('neutral');
+            } catch (err) {
+                statusDiv.innerText = "Model Yükleme Hatası!";
+                statusDiv.style.color = "var(--accent-red)";
+                console.error(err);
+            }
+        }
+
+        // Kamera Akışını Başlatma
+        async function startVideo() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: {} });
+                video.srcObject = stream;
+            } catch (err) {
+                statusDiv.innerText = "Kamera Erişimi Reddedildi!";
+                statusDiv.style.color = "var(--accent-red)";
+            }
+        }
+
+        // Analiz Döngüsü
+        function startAnalysis() {
+            startVideo();
+            statusDiv.innerText = "Canlı Tarama Aktif... 🎥";
+            
+            setInterval(async () => {
+                const detections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceRecognizerOptions()).withFaceExpressions();
+                
+                if (detections && detections.length > 0) {
+                    const expressions = detections[0].expressions;
+                    // En yüksek olasılıklı duyguyu bulma
+                    let maxMood = 'neutral';
+                    let maxVal = 0;
+                    
+                    for (const [mood, value] of Object.entries(expressions)) {
+                        if (value > maxVal && musicDatabase[mood]) {
+                            maxVal = value;
+                            maxMood = mood;
+                        }
+                    }
+                    
+                    document.getElementById('detected-mood').innerText = moodTrTranslation[maxMood];
+                    updateMusicList(maxMood);
+                }
+            }, 2000); // Her 2 saniyede bir bulut tabanlı eşleştirme
+        }
+
+        function updateMusicList(mood) {
+            const songBox = document.getElementById('song-box');
+            songBox.innerHTML = '';
+            
+            musicDatabase[mood].forEach(song => {
+                const li = document.createElement('li');
+                li.className = 'song-item';
+                li.innerHTML = `<div class="song-title">${song.title}</div><span class="song-genre">${song.genre}</span>`;
+                songBox.appendChild(li);
+            });
+        }
+
+        // Sayfa açıldığında modelleri yükle
+        startBtn.disabled = true;
+        loadModels();
+    </script>
+</body>
+</html>
